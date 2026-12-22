@@ -248,4 +248,59 @@ final class CmsRepository
         $stmt->execute([':s' => $siteId, ':k' => $docKey, ':l' => $lang]);
         return $stmt->rowCount() > 0;
     }
+
+    // --- media ----------------------------------------------------------------
+    // Uploaded images a block points at by `media_key`. Same rule as the legal
+    // documents: metadata queries name their columns, so listings never pull
+    // the bytes.
+
+    private const MEDIA_META = 'media_key, filename, mime_type, size_bytes, created_at';
+
+    /** Metadata for a site's images, newest first. @return list<array<string,mixed>> */
+    public function media(int $siteId): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT ' . self::MEDIA_META . ' FROM cms_media WHERE site_id = :s ORDER BY created_at DESC, id DESC'
+        );
+        $stmt->execute([':s' => $siteId]);
+        return $stmt->fetchAll();
+    }
+
+    /** Metadata **plus** the bytes under `content`. @return array<string,mixed>|null */
+    public function mediaWithContent(int $siteId, string $mediaKey): ?array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT ' . self::MEDIA_META . ', content FROM cms_media WHERE site_id = :s AND media_key = :k LIMIT 1'
+        );
+        $stmt->execute([':s' => $siteId, ':k' => $mediaKey]);
+        $row = $stmt->fetch();
+        if ($row === false) {
+            return null;
+        }
+        $content = $row['content'];
+        $row['content'] = is_resource($content) ? (string) stream_get_contents($content) : (string) $content;
+        return $row;
+    }
+
+    public function putMedia(int $siteId, string $mediaKey, string $filename, string $mimeType, string $content): void
+    {
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO cms_media (site_id, media_key, filename, mime_type, size_bytes, content)
+             VALUES (:s, :k, :f, :m, :sz, :c)'
+        );
+        $stmt->bindValue(':s', $siteId, PDO::PARAM_INT);
+        $stmt->bindValue(':k', $mediaKey);
+        $stmt->bindValue(':f', $filename);
+        $stmt->bindValue(':m', $mimeType);
+        $stmt->bindValue(':sz', strlen($content), PDO::PARAM_INT);
+        $stmt->bindValue(':c', $content, PDO::PARAM_LOB);
+        $stmt->execute();
+    }
+
+    public function deleteMedia(int $siteId, string $mediaKey): bool
+    {
+        $stmt = $this->pdo->prepare('DELETE FROM cms_media WHERE site_id = :s AND media_key = :k');
+        $stmt->execute([':s' => $siteId, ':k' => $mediaKey]);
+        return $stmt->rowCount() > 0;
+    }
 }

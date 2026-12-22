@@ -1,4 +1,4 @@
-# Public read API, legal documents, site keys and page cache
+# Public read API, legal documents, images, site keys and page cache
 
 ## Public reads (no authentication)
 
@@ -7,6 +7,8 @@
 | `GET /content/landing` | `{blocks: {section_key: value}}` for the **default site** (`defaultSite()`) and a language: landing sections plus the blog's `cookie_banner` / `ads` blocks |
 | `GET /content/legal` | Legal-document metadata for the default site |
 | `GET /content/legal/{key:[a-z0-9-]+}.pdf` | The PDF bytes |
+| `GET /content/media` | `{media: {key: {mime}}}`: which images the default site has |
+| `GET /content/media/{key:[a-f0-9]{24}}` | The image bytes |
 
 - Read by the landing page and blog **servers** while rendering or filling the cache.
 - They **degrade to an empty payload** (`{blocks:{}}`) on any DB error. Keep them read-only and
@@ -31,9 +33,29 @@ link is never dead.
   barrier against header injection, and the module test pins it.
 - Upload and delete send a targeted `legal` cache event, never a CI build.
 
+## Images (`cms_media`)
+
+Uploaded images a block points at by `media_key` (since 2026-12-22; the landing page's logo band,
+block `client_logos`). Same storage reasoning as the legal PDFs: `MEDIUMBLOB`, 1 MB cap, metadata
+queries name their columns.
+
+- **The bytes decide the type.** `MediaFile::sniff()` accepts PNG, JPEG, WebP and SVG; the stored
+  `mime_type` comes from the sniff, never from the client. 415 otherwise, 413 over the cap.
+- **SVG is accepted only without active parts**: no `<script`, `on…=` handlers, `javascript:`,
+  `<foreignObject` or `<!ENTITY`. Every image is served with `nosniff` and
+  `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`, so even a
+  file opened directly runs nothing.
+- **A key is never reused.** Every upload gets a new random 24-hex key, so an address always
+  serves the same bytes and is cached `immutable`. Replacing a logo means uploading a new image and
+  pointing the block at the new key.
+- Delete sends a `media` cache event with the key. Upload sends none: an image nobody points at
+  changes no page, and the block save that starts using it sends its own `block` event.
+- The landing page's server lists `/content/media` and proxies the bytes under its own origin; a
+  visitor's browser never calls the API.
+
 ## Site keys (`SiteKeyProtected`)
 
-`siteKeyRoutes()` declares `/content/landing` and `/content/legal`.
+`siteKeyRoutes()` declares `/content/landing`, `/content/legal` and `/content/media`.
 
 - `/content/legal` also covers `/content/legal/{key}.pdf`, deliberately; the same server
   integration fetches both.
@@ -45,7 +67,7 @@ link is never dead.
 
 ## Page cache
 
-- Mutations send semantic `CacheEvent`s (`block` / `legal`) through a paired site connection
+- Mutations send semantic `CacheEvent`s (`block` / `legal` / `media`) through a paired site connection
   (`ConnectedSiteCache`) or the core `SiteCache`, so the site rebuilds only affected pages.
 - **`cache_url` is an origin, not an arbitrary URL**, because the token is sent there.
   `CacheOrigin::normalize()` accepts only `http` / `https` without userinfo, path (apart from `/`),

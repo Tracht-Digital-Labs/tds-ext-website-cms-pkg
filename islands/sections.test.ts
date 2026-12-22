@@ -40,6 +40,7 @@ describe("resolvePages", () => {
     expect(home?.sections).toEqual([
       "home_hero",
       "home_trust",
+      "client_logos",
       "why_me",
       "services_overview",
       ...SERVICE_SECTION_KEYS,
@@ -169,6 +170,19 @@ describe("section metadata", () => {
       "serviceIntroSingle",
     ]);
     expect(keysOf("faq")).toEqual(["label", "headline", "headlineAccent", "items"]);
+  });
+
+  it("keeps the logo band to a label and image entries without links", () => {
+    expect(keysOf("client_logos")).toEqual(["label", "items"]);
+    const items = SECTION_SCHEMAS.client_logos?.find((field) => field.key === "items");
+    expect(items).toMatchObject({
+      type: "list",
+      itemFields: [
+        { key: "name", type: "text" },
+        { key: "image", type: "image" },
+      ],
+    });
+    expect(JSON.stringify(items)).not.toMatch(/href|url|link/i);
   });
 
   it("leaves fields the site stopped rendering out of the forms", () => {

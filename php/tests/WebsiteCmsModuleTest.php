@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Slim\Factory\AppFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Tds\Ext\WebsiteCms\Support\LegalDocFile;
+use Tds\Ext\WebsiteCms\Support\MediaFile;
 use Tds\Ext\WebsiteCms\WebsiteCmsModule;
 use Tds\Frontend\Contract\UserContext;
 
@@ -223,6 +224,114 @@ final class WebsiteCmsModuleTest extends TestCase
         self::assertTrue(LegalDocFile::looksLikePdf(str_repeat(' ', 100) . '%PDF-1.4'));
         self::assertFalse(LegalDocFile::looksLikePdf('PK' . "\x03\x04"));
         self::assertFalse(LegalDocFile::looksLikePdf(str_repeat('x', 2000) . '%PDF-1.4'));
+    }
+
+    // --- media ----------------------------------------------------------------
+
+    private const MEDIA_KEY = 'a1b2c3d4e5f6a1b2c3d4e5f6';
+
+    public function testMediaListRequiresRead(): void
+    {
+        self::assertSame(401, $this->get($this->appWith(new FakeUser(auth: false)), '/cms/sites/demo/media')->getStatusCode());
+        self::assertSame(403, $this->get($this->appWith(new FakeUser(perms: [])), '/cms/sites/demo/media')->getStatusCode());
+    }
+
+    public function testMediaPreviewRequiresRead(): void
+    {
+        $res = $this->get($this->appWith(new FakeUser(perms: [])), '/cms/sites/demo/media/' . self::MEDIA_KEY . '/file');
+        self::assertSame(403, $res->getStatusCode());
+    }
+
+    public function testMediaUploadRequiresWrite(): void
+    {
+        $res = $this->post($this->appWith(new FakeUser(perms: ['website:read'])), '/cms/sites/demo/media', []);
+        self::assertSame(403, $res->getStatusCode());
+    }
+
+    public function testMediaUploadRejectsMissingFile(): void
+    {
+        $res = $this->post($this->appWith(new FakeUser(perms: ['website:write'])), '/cms/sites/demo/media', []);
+        self::assertSame(400, $res->getStatusCode());
+    }
+
+    public function testMediaUploadRejectsWhatIsNoImageWhateverItClaims(): void
+    {
+        // A .png name and an image/png media type are client-supplied; the bytes decide.
+        $app = $this->appWith(new FakeUser(perms: ['website:write']));
+        $req = (new ServerRequestFactory())
+            ->createServerRequest('POST', '/cms/sites/demo/media')
+            ->withUploadedFiles(['file' => $this->upload('<html>nope</html>', 'logo.png')]);
+        self::assertSame(415, $app->handle($req)->getStatusCode());
+    }
+
+    public function testMediaUploadRejectsOversizeBeforeReadingIt(): void
+    {
+        $app = $this->appWith(new FakeUser(perms: ['website:write']));
+        $req = (new ServerRequestFactory())
+            ->createServerRequest('POST', '/cms/sites/demo/media')
+            ->withUploadedFiles(['file' => $this->upload("\x89PNG\r\n\x1a\n", 'logo.png', MediaFile::MAX_BYTES + 1)]);
+        self::assertSame(413, $app->handle($req)->getStatusCode());
+    }
+
+    public function testMediaDeleteRequiresWrite(): void
+    {
+        $app = $this->appWith(new FakeUser(perms: ['website:read']));
+        $res = $app->handle((new ServerRequestFactory())->createServerRequest('DELETE', '/cms/sites/demo/media/' . self::MEDIA_KEY));
+        self::assertSame(403, $res->getStatusCode());
+    }
+
+    public function testPublicMediaFailsSoftWithoutADatabase(): void
+    {
+        // No PDO bound: the public read answers like an empty site, never a 500.
+        $app = $this->appWith(new FakeUser(auth: false));
+        self::assertSame(404, $this->get($app, '/content/media/' . self::MEDIA_KEY)->getStatusCode());
+        $list = $this->get($app, '/content/media');
+        self::assertSame(200, $list->getStatusCode());
+        self::assertSame('{"media":{}}', (string) $list->getBody());
+    }
+
+    public function testMediaTypeComesFromTheBytes(): void
+    {
+        self::assertSame(MediaFile::PNG, MediaFile::sniff("\x89PNG\r\n\x1a\n...."));
+        self::assertSame(MediaFile::JPEG, MediaFile::sniff("\xFF\xD8\xFF\xE0...."));
+        self::assertSame(MediaFile::WEBP, MediaFile::sniff('RIFF' . "\x00\x00\x00\x00" . 'WEBPVP8 '));
+        self::assertSame(MediaFile::SVG, MediaFile::sniff('<svg xmlns="http://www.w3.org/2000/svg"></svg>'));
+        self::assertSame(
+            MediaFile::SVG,
+            MediaFile::sniff("\xEF\xBB\xBF<?xml version=\"1.0\"?>\n<!-- Logo -->\n<!DOCTYPE svg>\n<svg viewBox=\"0 0 1 1\"/>")
+        );
+        self::assertNull(MediaFile::sniff('GIF89a'));
+        self::assertNull(MediaFile::sniff('<html><svg></svg></html>'));
+        self::assertNull(MediaFile::sniff('RIFF....WAVE'));
+    }
+
+    public function testSvgWithActivePartsIsRejected(): void
+    {
+        foreach ([
+            '<svg><script>alert(1)</script></svg>',
+            '<svg onload="alert(1)"></svg>',
+            '<svg><a href="javascript:alert(1)"><rect/></a></svg>',
+            '<svg><foreignObject><div/></foreignObject></svg>',
+            '<?xml version="1.0"?><!DOCTYPE svg [<!ENTITY x "y">]><svg/>',
+        ] as $svg) {
+            self::assertNull(MediaFile::sniff($svg), $svg);
+        }
+    }
+
+    public function testMediaKeysAreRandomHexOfOneLength(): void
+    {
+        $key = MediaFile::newKey();
+        self::assertTrue(MediaFile::keyValid($key));
+        self::assertNotSame($key, MediaFile::newKey());
+        self::assertFalse(MediaFile::keyValid('agb'));
+        self::assertFalse(MediaFile::keyValid(strtoupper(self::MEDIA_KEY)));
+    }
+
+    public function testMediaFilenameKeepsOnlySafeCharacters(): void
+    {
+        self::assertSame('Hof_Logo.svg', MediaFile::sanitizeFilename('Hof Logo.svg'));
+        self::assertSame('etc_passwd', MediaFile::sanitizeFilename('../../etc/passwd'));
+        self::assertSame('bild', MediaFile::sanitizeFilename(''));
     }
 
     /** An UploadedFile whose declared size can differ from its actual bytes. */
