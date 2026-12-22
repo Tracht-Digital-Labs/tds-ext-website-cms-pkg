@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 $site = ['in' => 'path', 'name' => 'site', 'type' => 'slug', 'required' => true, 'description' => 'Site-Schlüssel (Kebab), z. B. `landingpage`.'];
 $docKey = ['in' => 'path', 'name' => 'key', 'type' => 'slug', 'required' => true, 'description' => 'Dokumentschlüssel (Kebab, 2–64 Zeichen), z. B. `agb`.'];
+$mediaKey = ['in' => 'path', 'name' => 'key', 'type' => 'hex', 'required' => true, 'description' => 'Bildschlüssel, 24 Hex-Zeichen, wie ihn der Upload zurückgibt.'];
 $blockKey = ['in' => 'path', 'name' => 'key', 'type' => 'slug', 'required' => true, 'description' => 'Section-Schlüssel, Muster `[a-z0-9_-]+`.'];
 $langQuery = ['in' => 'query', 'name' => 'lang', 'type' => 'de|en', 'description' => 'Sprache; Vorgabe `de`.'];
 
@@ -141,6 +142,104 @@ return [
             ['status' => 401, 'description' => 'Keine Sitzung.'],
             ['status' => 403, 'description' => 'Kein `website:read`.'],
             ['status' => 404, 'description' => 'Unbekannte Site oder kein Dokument.'],
+        ],
+    ],
+    [
+        'method' => 'GET',
+        'pattern' => '/content/media',
+        'tag' => 'Öffentlich',
+        'summary' => 'Welche Bilder für die gebundene Site hinterlegt sind',
+        'description' => 'Nur Schlüssel und Bildtyp, keine Bytes. Die Landingpage zeigt damit '
+            . 'nur Logos, deren Bild es gibt. Hinter dem Site-Key; gleiche Ausfallsicherheit '
+            . 'wie `/content/landing`.',
+        'auth' => 'public',
+        'responses' => [
+            ['status' => 200, 'description' => '`{media: {<key>: {mime}}}`, Objekt, auch wenn leer.'],
+        ],
+    ],
+    [
+        'method' => 'GET',
+        'pattern' => '/content/media/{key:[a-f0-9]{24}}',
+        'tag' => 'Öffentlich',
+        'summary' => 'Ein Bild der gebundenen Site laden',
+        'description' => 'Die Bytes, die der Server der Landingpage an ihre Besucher weiterreicht; '
+            . 'kein Browser ruft diese Route auf. Ausgeliefert mit `nosniff`, einer CSP mit '
+            . '`sandbox` und unbegrenztem Caching: ein Schlüssel zeigt immer auf dieselben Bytes.',
+        'auth' => 'public',
+        'params' => [$mediaKey],
+        'responses' => [
+            ['status' => 200, 'description' => 'Das Bild als PNG, JPEG, WebP oder SVG.'],
+            ['status' => 404, 'description' => 'Kein Bild unter diesem Schlüssel, auch bei einem Datenbankfehler.'],
+        ],
+    ],
+    [
+        'method' => 'GET',
+        'pattern' => '/cms/sites/{site:[a-z0-9-]+}/media',
+        'tag' => 'Bilder',
+        'summary' => 'Hochgeladene Bilder einer Site auflisten',
+        'permission' => 'website:read',
+        'params' => [$site],
+        'responses' => [
+            ['status' => 200, 'description' => '`{media: [{key, filename, mime, sizeBytes, createdAt}]}`, neueste zuerst.'],
+            ['status' => 401, 'description' => 'Keine Sitzung.'],
+            ['status' => 403, 'description' => 'Kein `website:read`.'],
+            ['status' => 404, 'description' => 'Unbekannte Site.'],
+        ],
+    ],
+    [
+        'method' => 'POST',
+        'pattern' => '/cms/sites/{site:[a-z0-9-]+}/media',
+        'tag' => 'Bilder',
+        'summary' => 'Bild hochladen',
+        'description' => 'Multipart-Feld **`file`**. Der Bildtyp wird an den **ersten Bytes** '
+            . 'erkannt, nicht am gemeldeten Media-Type: PNG, JPEG, WebP oder SVG. Ein SVG mit '
+            . 'Skript, Event-Handlern, `javascript:` oder `foreignObject` wird abgelehnt. Jeder '
+            . 'Upload bekommt einen neuen Schlüssel; ein Block speichert diesen Schlüssel.',
+        'permission' => 'website:write',
+        'params' => [
+            $site,
+            ['in' => 'body', 'name' => 'file', 'type' => 'multipart', 'required' => true, 'description' => 'Das Bild, höchstens 1 MB.'],
+        ],
+        'responses' => [
+            ['status' => 201, 'description' => '`{ok: true, media: {key, filename, mime, sizeBytes}}`'],
+            ['status' => 400, 'description' => 'Kein gültiges Feld `file` im Upload.'],
+            ['status' => 401, 'description' => 'Keine Sitzung.'],
+            ['status' => 403, 'description' => 'Kein `website:write`.'],
+            ['status' => 404, 'description' => 'Unbekannte Site.'],
+            ['status' => 413, 'description' => 'Datei größer als 1 MB.'],
+            ['status' => 415, 'description' => 'Kein PNG, JPEG, WebP oder sicheres SVG.'],
+        ],
+    ],
+    [
+        'method' => 'DELETE',
+        'pattern' => '/cms/sites/{site:[a-z0-9-]+}/media/{key:[a-f0-9]{24}}',
+        'tag' => 'Bilder',
+        'summary' => 'Bild löschen',
+        'description' => 'Sendet ein `media`-Cache-Ereignis, damit keine zwischengespeicherte '
+            . 'Seite auf ein gelöschtes Bild zeigt. Ein Block, der den Schlüssel noch '
+            . 'enthält, zeigt das Logo danach nicht mehr.',
+        'permission' => 'website:write',
+        'params' => [$site, $mediaKey],
+        'responses' => [
+            ['status' => 200, 'description' => '`{ok: true, cache_status, cached, rebuilt, skipped, failed, unknownEvents}`'],
+            ['status' => 401, 'description' => 'Keine Sitzung.'],
+            ['status' => 403, 'description' => 'Kein `website:write`.'],
+            ['status' => 404, 'description' => 'Unbekannte Site oder kein Bild unter diesem Schlüssel.'],
+        ],
+    ],
+    [
+        'method' => 'GET',
+        'pattern' => '/cms/sites/{site:[a-z0-9-]+}/media/{key:[a-f0-9]{24}}/file',
+        'tag' => 'Bilder',
+        'summary' => 'Gespeichertes Bild in der Verwaltung ansehen',
+        'description' => 'Die Vorschau im Editor; die öffentliche Route liefert nur die Standard-Site aus.',
+        'permission' => 'website:read',
+        'params' => [$site, $mediaKey],
+        'responses' => [
+            ['status' => 200, 'description' => 'Das Bild mit denselben Sicherheits-Headern wie die öffentliche Route.'],
+            ['status' => 401, 'description' => 'Keine Sitzung.'],
+            ['status' => 403, 'description' => 'Kein `website:read`.'],
+            ['status' => 404, 'description' => 'Unbekannte Site oder kein Bild.'],
         ],
     ],
     [

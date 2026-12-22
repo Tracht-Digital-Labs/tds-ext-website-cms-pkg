@@ -59,8 +59,12 @@ optional repository/workflow plus `rebuild_token` (or
 - Legal PDFs: `GET /cms/sites/{site}/legal`,
   `POST/DELETE /cms/sites/{site}/legal/{key}` and
   `GET /cms/sites/{site}/legal/{key}/file`.
+- Images: `GET/POST /cms/sites/{site}/media`,
+  `DELETE /cms/sites/{site}/media/{key}` and
+  `GET /cms/sites/{site}/media/{key}/file`.
 - Public, unauthenticated reads: `GET /content/landing`,
-  `GET /content/legal` and `GET /content/legal/{key}.pdf`. Database failures
+  `GET /content/legal`, `GET /content/legal/{key}.pdf`, `GET /content/media`
+  and `GET /content/media/{key}`. Database failures
   degrade to empty content/metadata or 404 so the public site can use its local
   defaults.
 

@@ -29,7 +29,8 @@
  * nobody updated a table in a frontend package.
  */
 
-export type LeafType = "text" | "textarea" | "number" | "checkbox";
+/** `image` stores the media key of an uploaded image (2026-12-22, logo band). */
+export type LeafType = "text" | "textarea" | "number" | "checkbox" | "image";
 export type LeafField = { key: string; label: string; type: LeafType };
 export type StringListField = {
   key: string;
@@ -183,6 +184,22 @@ export const SECTION_SCHEMAS: Record<string, Field[]> = {
     { key: "lead", label: "Lead", type: "textarea" },
     { key: "p1", label: "Absatz 1", type: "textarea" },
     { key: "p2", label: "Absatz 2", type: "textarea" },
+  ],
+  // The logo band above the services (2026-12-22): uploaded image logos only,
+  // no links. The site shows an entry only when its image exists and hides the
+  // band without one. A logo is published only with the customer's approval.
+  client_logos: [
+    { key: "label", label: "Beschriftung für Screenreader", type: "text" },
+    {
+      key: "items",
+      label: "Logos",
+      type: "list",
+      itemLabel: "Logo",
+      itemFields: [
+        { key: "name", label: "Kundenname (Alternativtext)", type: "text" },
+        { key: "image", label: "Logo (PNG, JPEG, WebP oder SVG, höchstens 1 MB)", type: "image" },
+      ],
+    },
   ],
   services_overview: [
     { key: "headline", label: "Überschrift", type: "text" },
@@ -444,6 +461,7 @@ export const SECTION_SCHEMAS: Record<string, Field[]> = {
 export const SECTION_LABELS: Record<string, string> = {
   home_hero: "Startseite: Titelbereich",
   home_trust: "Startseite: Vertrauenskarte",
+  client_logos: "Kundenlogos",
   why_me: "Wieso ich?",
   services_overview: "Was ich anbiete?",
   references_home: "Kundenprojekte",
@@ -503,6 +521,7 @@ export const PAGES: PageDef[] = [
     sections: [
       "home_hero",
       "home_trust",
+      "client_logos",
       "why_me",
       "services_overview",
       ...SERVICE_SECTION_KEYS,

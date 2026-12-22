@@ -4,6 +4,7 @@ import { Collapse, Presence, TabIndicator } from "@tracht-digital-labs/tds-share
 import { apiFetch, sendJson } from "@tracht-digital-labs/tds-shared/api";
 import { invalidate, staleClass, useCachedJson } from "@tracht-digital-labs/tds-shared/data";
 import LegalDocs from "./LegalDocs.tsx";
+import { ImageField, MediaSiteContext } from "./ImageField.tsx";
 import {
   SECTION_SCHEMAS,
   resolvePages,
@@ -157,6 +158,9 @@ function LeafInput({
   value: unknown;
   onChange: (v: unknown) => void;
 }) {
+  if (field.type === "image") {
+    return <ImageField value={value} onChange={onChange} />;
+  }
   if (field.type === "checkbox") {
     return (
       <input type="checkbox" checked={Boolean(value)} onChange={(e) => onChange(e.target.checked)} />
@@ -725,14 +729,16 @@ function BlockEditor({
             </p>
           ) : null}
           {mode === "form" && schema ? (
-            <StructuredForm
-              schema={schema}
-              value={value}
-              onChange={(next) => {
-                setValue(next);
-                setDirty(true);
-              }}
-            />
+            <MediaSiteContext.Provider value={siteKey}>
+              <StructuredForm
+                schema={schema}
+                value={value}
+                onChange={(next) => {
+                  setValue(next);
+                  setDirty(true);
+                }}
+              />
+            </MediaSiteContext.Provider>
           ) : (
             <textarea
               className="field-boxed"

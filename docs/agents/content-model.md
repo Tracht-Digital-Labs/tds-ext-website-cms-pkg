@@ -22,7 +22,8 @@ silently blank live landing-page content on the next save. Two tests fail on exa
 - `currentValue()` refuses arrays, scalars and `null`, so a block is always an object. A
   hand-broken stored value degrades instead of white-screening the editor.
 - Field types: text, textarea, `number` (a cleared number becomes `null`), `checkbox` (stays
-  boolean), `stringlist` (array of plain strings), and repeatable object lists (e.g. FAQ
+  boolean), `stringlist` (array of plain strings), `image` (the media key of an upload, rendered by
+  `ImageField.tsx`, which gets the site from `MediaSiteContext`), and repeatable object lists (e.g. FAQ
   `items: [{q, a}]`), usable top-level and inside list items. `LeafInput` emits the typed value
   and `blank()` seeds new items per field type.
 

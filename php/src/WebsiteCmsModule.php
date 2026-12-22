@@ -9,6 +9,7 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Message\UploadedFileInterface;
 use Slim\App;
 use Tds\Ext\WebsiteCms\Domain\CmsRepository;
+use Tds\Ext\WebsiteCms\Http\MediaRoutes;
 use Tds\Ext\WebsiteCms\Service\DeeplTranslator;
 use Tds\Ext\WebsiteCms\Service\TranslatableJsonWalker;
 use Tds\Ext\WebsiteCms\Service\TranslationSync;
@@ -287,6 +288,12 @@ final class WebsiteCmsModule extends AbstractModule implements ApiDocSource, Sit
             return self::pdf($res, $doc);
         });
 
+        // --- images (logo band and any later image field) ----------------------
+        (new MediaRoutes(
+            static fn (ContainerInterface $c, CmsRepository $repo): ?array => self::requestSite($c, $repo),
+            static fn (ContainerInterface $c, array $site, array $events): array => self::fireCache($c, $site, $events),
+        ))->register($app, $c);
+
         $app->get('/cms/summary', function (Request $req, Response $res) use ($c): Response {
             if (($deny = self::require($c->get(UserContext::class), 'website:read', $res)) !== null) {
                 return $deny;
@@ -384,7 +391,7 @@ final class WebsiteCmsModule extends AbstractModule implements ApiDocSource, Sit
                     ], 422);
                 }
             }
-            $scopes = ['/content/landing', '/content/legal'];
+            $scopes = ['/content/landing', '/content/legal', '/content/media'];
             if (isset($bindings['blog'])) {
                 $scopes = array_merge($scopes, ['/content/blog', '/content/topics', '/content/snippets']);
             }
@@ -798,6 +805,10 @@ final class WebsiteCmsModule extends AbstractModule implements ApiDocSource, Sit
      * landingpage keeps a committed fallback PDF for exactly the case where it
      * cannot be reached.
      *
+     * `/content/media` (2026-12-22) is read the same way: the landing page's
+     * server lists the images and proxies their bytes to its visitors, so no
+     * browser ever calls it.
+     *
      * Only this module's routes are listed. `/content` as a prefix would also
      * swallow blog-cms's, i.e. one module gating another's surface — and it
      * would stop doing so the day blog-cms renamed a path, with nothing to
@@ -807,6 +818,6 @@ final class WebsiteCmsModule extends AbstractModule implements ApiDocSource, Sit
      */
     public function siteKeyRoutes(): array
     {
-        return ['/content/landing', '/content/legal'];
+        return ['/content/landing', '/content/legal', '/content/media'];
     }
 }
