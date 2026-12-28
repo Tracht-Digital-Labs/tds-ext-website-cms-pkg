@@ -24,7 +24,7 @@ interface Site {
    *
    * Separate from the rebuild pair above and not interchangeable with it: those
    * dispatch a CI build and ship code, this re-renders pages from content that
-   * is already stored. Configured under Einstellungen → Website-CMS.
+   * is already stored. Configured under Einstellungen → Website.
    */
   cache_url?: string | null;
   updated_at: string;
@@ -44,7 +44,7 @@ interface BlockMeta {
  * ### What is deliberately NOT here any more
  *
  * Adding a website, and configuring where its rebuild and its page cache point,
- * moved to **Einstellungen → Website-CMS** (`SiteRegistry.tsx`). Those are
+ * moved to **Einstellungen → Website** (`SiteRegistry.tsx`). Those are
  * things you do once when a site is connected; they were sitting on the daily
  * editing screen, above the content, where connection fields are noise at best
  * and an invitation to break a working site at
@@ -93,7 +93,7 @@ export default function SitesList() {
       <div className="tds-empty">
         <p>Noch keine Website verbunden.</p>
         <p className="marginalia">
-          Websites werden unter <a className="link-underline" href="/einstellungen">Einstellungen → Website-CMS</a>{" "}
+          Websites werden unter <a className="link-underline" href="/einstellungen">Einstellungen → Website</a>{" "}
           hinzugefügt. Dort liegt auch, wohin ein Speichern den Seiten-Cache schickt.
         </p>
       </div>
@@ -395,7 +395,7 @@ function SiteEditor({ site }: { site: Site }) {
       toast.success(`Fertig: ${created} erstellt, ${d.skipped ?? 0} übersprungen.${cacheResult}`);
       invalidate(`/cms/${site.site_key}/`);
     } else if (res.status === 503) {
-      setBackfillStatus("Automatische Übersetzung ist nicht konfiguriert (Einstellungen → Website-CMS).");
+      setBackfillStatus("Automatische Übersetzung ist nicht konfiguriert (Einstellungen → Website).");
     } else {
       setBackfillStatus(null);
       toast.danger(`Übersetzungslauf fehlgeschlagen (HTTP ${res.status}).`);
@@ -486,7 +486,7 @@ function SiteEditor({ site }: { site: Site }) {
         <h2>Automatische Übersetzung</h2>
         <p className="marginalia">
           Beim Speichern eines Abschnitts wird die Gegensprache per DeepL erzeugt (Schlüssel
-          unter Einstellungen → Website-CMS). Vorhandene Abschnitte lassen sich hier nachziehen.
+          unter Einstellungen → Website). Vorhandene Abschnitte lassen sich hier nachziehen.
         </p>
         <Collapse open={Boolean(backfillStatus)}>
           <Alert tone="neutral">
@@ -523,7 +523,7 @@ function PageSections({
     <div className={staleClass(stale, "tds-card tds-stack")} aria-busy={stale}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         {/* h2, like every section heading in this editor: the page's h1 is
-            "Website-CMS" and there is no level in between. */}
+            "Website" and there is no level in between. */}
         <h2>{page.label}</h2>
         {/* Public paths, so nobody has to guess which localized page they are
             editing. Blank for the leftovers bucket, which is not a page. */}

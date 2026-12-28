@@ -28,7 +28,7 @@
 
 ## Screens
 
-- **Registration and configuration live only under *Einstellungen → Website-CMS***
+- **Registration and configuration live only under *Einstellungen → Website***
   (`SiteRegistry`, mounted from `Settings.astro`).
 - **`/website` is the daily content screen:** site → page → section → DE/EN. Known pages and
   sections and both languages stay selectable before a row exists, so an editor can create the

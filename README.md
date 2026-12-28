@@ -8,11 +8,11 @@ an empty page.
 
 ## Editing model
 
-- **Einstellungen → Website-CMS** is the site registry. This is the only place
+- **Einstellungen → Website** is the site registry. This is the only place
   to add a website or configure its public cache origin and optional manual CI
   target. It also stores the DeepL, GitHub rebuild and page-cache tokens; secrets
   are returned masked and a blank save keeps the current value.
-- **Website-CMS → `/website`** is exclusively for content. Choose a site, then
+- **Website → `/website`** is exclusively for content. Choose a site, then
   a page and section, and edit DE or EN. Known sections use typed forms; the JSON
   view remains available and unknown keys are preserved.
 - The page model always exposes the known pages, sections and both languages,
