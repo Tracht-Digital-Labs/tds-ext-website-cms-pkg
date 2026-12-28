@@ -22,7 +22,7 @@ export default defineExtension({
   nav: [
     {
       id: "website-cms",
-      label: "Website-CMS",
+      label: "Website",
       href: "/website",
       icon: "layout",
       group: "content",
@@ -44,7 +44,7 @@ export default defineExtension({
   settings: [
     {
       id: "website-cms",
-      label: "Website-CMS",
+      label: "Website",
       island: "@tracht-digital-labs/tds-ext-website-cms/islands/Settings.astro",
       order: 40,
     },
@@ -57,7 +57,7 @@ export default defineExtension({
     },
   ],
   i18n: {
-    de: { "website.title": "Website-CMS", "website.sites": "Websites" },
+    de: { "website.title": "Website", "website.sites": "Websites" },
     en: { "website.title": "Website CMS", "website.sites": "Websites" },
   },
 });
