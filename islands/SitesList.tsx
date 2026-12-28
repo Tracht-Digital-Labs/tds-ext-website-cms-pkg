@@ -545,7 +545,7 @@ function PageSections({
               <strong>{sectionLabel(key)}</strong>
               <code className="text-xs opacity-70">{key}</code>
             </span>
-            <span className="flex flex-wrap items-center gap-1">
+            <span className="tds-toolbar">
               {(["de", "en"] as const).map((l) => (
                 <button
                   key={l}
