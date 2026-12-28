@@ -198,7 +198,15 @@ describe("choosing a page", () => {
   it("shows the public path of the selected page", async () => {
     // So nobody has to guess which page they are editing.
     await open([block("home_hero")]);
-    expect(await screen.findByText("/")).toBeTruthy();
+    expect(await screen.findByText("DE /")).toBeTruthy();
+    expect(screen.getByText("EN /en")).toBeTruthy();
+  });
+
+  it("shows how often the page was read, with a link to its statistics", async () => {
+    respond(/^\/analytics\/pages\?host=/, { pages: [{ path: "/", pageviews: 40, avgTimeMs: 30000 }], total: 1 });
+    await open([block("home_hero")], [{ ...SITE, cache_url: "https://site.example.test" }]);
+    expect(await screen.findByText("DE: 40 Aufrufe in 30 Tagen · Ø 30 s")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Statistik zu Startseite (EN)" }).getAttribute("href")).toContain("path=%2Fen");
   });
 
   it("shows both localized paths for a service page", async () => {

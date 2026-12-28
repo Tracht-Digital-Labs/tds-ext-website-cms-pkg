@@ -3,6 +3,7 @@ import { Alert, Spinner, toast } from "@tracht-digital-labs/tds-shared/component
 import { Collapse, Presence, TabIndicator } from "@tracht-digital-labs/tds-shared/motion/react";
 import { apiFetch, sendJson } from "@tracht-digital-labs/tds-shared/api";
 import { invalidate, staleClass, useCachedJson } from "@tracht-digital-labs/tds-shared/data";
+import { PageStats, usePageStats, type PageStatsData, type StatsPage } from "@tracht-digital-labs/tds-shared/admin";
 import LegalDocs from "./LegalDocs.tsx";
 import { ImageField, MediaSiteContext } from "./ImageField.tsx";
 import {
@@ -355,6 +356,7 @@ function SiteEditor({ site }: { site: Site }) {
     [blocks],
   );
   const pages = useMemo(() => resolvePages(sectionKeys), [sectionKeys]);
+  const stats = usePageStats(site.cache_url);
 
   // Derived, not synced by an effect. An effect used to write the first page
   // into `pageId` after the render that first showed the nav, from that
@@ -449,6 +451,7 @@ function SiteEditor({ site }: { site: Site }) {
             <Presence view={page.id}>
               <PageSections
                 page={page}
+                stats={stats}
                 stale={blocksVisiblyStale}
                 activeSection={sectionKey}
                 activeLang={lang}
@@ -501,9 +504,16 @@ function SiteEditor({ site }: { site: Site }) {
   );
 }
 
+/** The bucket for unmapped sections has no path and so no page. */
+function publicPages(page: ResolvedPage): StatsPage[] {
+  if (!page.path) return [];
+  return page.pathEn ? [{ path: page.path, label: "DE" }, { path: page.pathEn, label: "EN" }] : [{ path: page.path }];
+}
+
 /** The sections of one page, each with the languages it exists in. */
 function PageSections({
   page,
+  stats,
   stale,
   activeSection,
   activeLang,
@@ -512,6 +522,7 @@ function PageSections({
   onPick,
 }: {
   page: ResolvedPage;
+  stats: PageStatsData | null;
   stale: boolean;
   activeSection: string | null;
   activeLang: "de" | "en";
@@ -538,6 +549,7 @@ function PageSections({
           )
         ) : null}
       </div>
+      <PageStats stats={stats} pages={publicPages(page)} name={page.label} />
       <ul className="tds-list">
         {page.present.map((key) => (
           <li key={key} className="tds-list__row">

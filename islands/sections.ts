@@ -514,6 +514,7 @@ export const PAGES: PageDef[] = [
     id: "startseite",
     label: "Startseite",
     path: "/",
+    pathEn: "/en",
     // In render order since the 2026-09 redesign. The prices are a section of
     // this page (`/preise` answers with a 301 to `/#preise`), so there is no
     // pricing page of its own any more. The service finder has no block: its
